@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Attendance Management</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 14px; background: #f2f5f9; color: #233247; font: 16px Arial, sans-serif; }
+    main { max-width: 850px; margin: auto; padding: 22px; border-radius: 10px; background: white; }
+    h1, h2 { text-align: center; }
+    form, .student { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 16px; }
+    label { display: grid; flex: 1 1 200px; gap: 6px; }
+    input, button { min-height: 40px; padding: 9px; font: inherit; }
+    input { border: 1px solid #bbc6d4; border-radius: 5px; }
+    button { border: 0; border-radius: 5px; background: #245fca; color: white; cursor: pointer; }
+    button:hover { background: #194b9f; }
+    .student { justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; padding: 8px 0; }
+    .student p { margin: 0; overflow-wrap: anywhere; }
+    .actions { display: flex; gap: 8px; }
+    .absent { background: #b93838; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; margin-top: 12px; border-collapse: collapse; text-align: center; }
+    th, td { padding: 9px; border: 1px solid #c8d1dd; }
+    th { background: #f1f5fa; }
+    #message { color: #a32626; }
+    #report { white-space: pre-wrap; }
+    @media (max-width: 520px) { main { padding: 14px; } .student { align-items: flex-start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Student Attendance Management</h1>
+    <form id="student-form">
+      <label>Student name<input id="name" maxlength="80" required></label>
+      <label>Register number<input id="regno" maxlength="30" required></label>
+      <button>Add Student</button>
+    </form>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div id="studentList"></div>
+    <h2>Attendance Records</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Register No.</th><th>Name</th><th>Present</th><th>Absent</th><th>Percentage</th></tr></thead>
+        <tbody id="attendanceTable"></tbody>
+      </table>
+    </div>
+    <h2>Attendance Report</h2>
+    <button id="generate-report" type="button">Generate Report</button>
+    <pre id="report" aria-live="polite"></pre>
+  </main>
+  <script>
+    "use strict";
+    const students = [];
+    const form = document.getElementById("student-form");
+    const nameInput = document.getElementById("name");
+    const regInput = document.getElementById("regno");
+    const list = document.getElementById("studentList");
+    const table = document.getElementById("attendanceTable");
+    const message = document.getElementById("message");
+    const report = document.getElementById("report");
+
+    function cell(text) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      return td;
+    }
+
+    function addStudent(event) {
+      event.preventDefault();
+      const name = nameInput.value.trim(), regno = regInput.value.trim();
+      if (!name || !regno) { message.textContent = "Enter student details."; return; }
+      if (students.some(s => s.regno.toLowerCase() === regno.toLowerCase())) {
+        message.textContent = "That register number has already been added.";
+        return;
+      }
+      students.push({ name, regno, present: 0, absent: 0 });
+      form.reset();
+      message.textContent = report.textContent = "";
+      render();
+      nameInput.focus();
+    }
+
+    function mark(index, status) {
+      students[index][status === "Present" ? "present" : "absent"]++;
+      report.textContent = "";
+      render();
+    }
+
+    function render() {
+      list.replaceChildren();
+      table.replaceChildren();
+      if (!students.length) {
+        const row = document.createElement("tr"), empty = cell("No students added yet.");
+        empty.colSpan = 5;
+        row.append(empty);
+        table.append(row);
+        return;
+      }
+      students.forEach((s, i) => {
+        const entry = document.createElement("div"), label = document.createElement("p");
+        const actions = document.createElement("div");
+        entry.className = "student";
+        label.textContent = `${s.regno} - ${s.name}`;
+        actions.className = "actions";
+        ["Present", "Absent"].forEach(status => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = status;
+          if (status === "Absent") button.className = "absent";
+          button.addEventListener("click", () => mark(i, status));
+          actions.append(button);
+        });
+        entry.append(label, actions);
+        list.append(entry);
+        const total = s.present + s.absent;
+        const percent = total ? (s.present / total * 100).toFixed(2) : "0.00";
+        const row = document.createElement("tr");
+        [s.regno, s.name, String(s.present), String(s.absent), `${percent}%`]
+          .forEach(value => row.append(cell(value)));
+        table.append(row);
+      });
+    }
+
+    function generateReport() {
+      if (!students.length) { report.textContent = "Add a student before generating the report."; return; }
+      report.textContent = ["Attendance Report", "", ...students.map(s => {
+        const total = s.present + s.absent;
+        const percent = total ? (s.present / total * 100).toFixed(2) : "0.00";
+        return `${s.regno} - ${s.name}: ${percent}%`;
+      })].join("\n");
+    }
+
+    form.addEventListener("submit", addStudent);
+    document.getElementById("generate-report").addEventListener("click", generateReport);
+    render();
+  </script>
+</body>
+</html>
